@@ -1,51 +1,39 @@
-"""Flask application entry point."""
-import os
+"""Flask application factory. Serves the JSON API under /api and the pages from static/."""
 
-from flask import Flask, jsonify, send_from_directory
-from flask_cors import CORS
-from werkzeug.exceptions import HTTPException
+from pathlib import Path
 
-from config import Config
-from routes.health import health_bp
-from routes.dashboard import dashboard_bp
-from routes.sales import sales_bp
-from routes.export import export_bp
-from routes.master import master_bp
+from flask import Flask, Response, send_from_directory
 
-# backend\ is this file's folder; the frontend sits next to it
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FRONTEND_DIR = os.path.abspath(os.path.join(BASE_DIR, "..", "frontend"))
+from backend.cli import register_commands
+from backend.config import get_settings
+from backend.database import close_session
+from backend.error_handlers import register_error_handlers
+from backend.routes.auth import auth_bp
+from backend.routes.catalog import catalog_bp
+from backend.routes.health import health_bp
+from backend.routes.reports import reports_bp
+from backend.routes.sales import sales_bp
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
-def create_app():
-    # static_url_path="" serves css/style.css and js/app.js at /css/... and /js/...
-    app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
-    app.config.from_object(Config)
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
+# Builds the app: settings, blueprints, error handlers, session cleanup, commands.
+def create_app() -> Flask:
+    app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="")
+    get_settings()
+    for blueprint in (health_bp, auth_bp, sales_bp, catalog_bp, reports_bp):
+        app.register_blueprint(blueprint)
+    register_error_handlers(app)
+    app.teardown_appcontext(close_session)
+    register_commands(app)
 
-    app.register_blueprint(health_bp)
-    app.register_blueprint(dashboard_bp)
-    app.register_blueprint(sales_bp)
-    app.register_blueprint(export_bp)
-    app.register_blueprint(master_bp)
-
-    @app.route("/")
-    def index():
-        return send_from_directory(FRONTEND_DIR, "index.html")
-
-    @app.errorhandler(HTTPException)
-    def handle_http_error(err):
-        return jsonify({"error": err.name, "message": err.description}), err.code
-
-    @app.errorhandler(Exception)
-    def handle_unexpected_error(err):
-        app.logger.exception("Unhandled error")
-        return jsonify({"error": "Internal Server Error", "message": "Something went wrong."}), 500
+    # Opens the login page at "/".
+    @app.get("/")
+    def index() -> Response:
+        return send_from_directory(STATIC_DIR, "login.html")
 
     return app
 
 
-app = create_app()
-
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=Config.DEBUG)
+    create_app().run(host="127.0.0.1", port=5000, debug=get_settings().debug)

@@ -1,0 +1,24 @@
+# MySQL for Retail Sales Analytics. Host port 3307 avoids a MySQL already running on 3306.
+services:
+  db:
+    image: mysql:8.0
+    container_name: retail-sales-db
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-retail_sales}
+      MYSQL_USER: ${MYSQL_USER:-retail_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-retail_pass}
+    ports:
+      - "3307:3306"
+    volumes:
+      - retail_mysql_data:/var/lib/mysql
+      - ./docker/mysql-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  retail_mysql_data:
