@@ -1,0 +1,6 @@
+/* Login page */
+.login-body { display: flex; min-height: 100vh; align-items: center; justify-content: center; }
+.login-card { width: min(380px, 92vw); padding: 1.6rem; }
+.login-card form { display: flex; flex-direction: column; gap: 0.9rem; }
+.login-error { margin: 0; padding: 0.5rem 0.7rem; border-radius: 6px; background: #fdecea; color: var(--danger); font-size: 0.9rem; }
+.login-submit { width: 100%; padding: 0.65rem; }

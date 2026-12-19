@@ -1,0 +1,8 @@
+/* Dashboard page: KPI cards and charts */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.kpi { background: var(--card); border: 1px solid var(--border); border-left: 5px solid var(--primary); border-radius: 10px; padding: 1rem 1.1rem; }
+.kpi-label { color: var(--muted); font-size: 0.85rem; }
+.kpi-value { font-size: 1.7rem; font-weight: 700; margin-top: 0.2rem; }
+.chart-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; }
+.chart-box { position: relative; height: 320px; }
+@media (max-width: 800px) { .chart-grid { grid-template-columns: 1fr; } }

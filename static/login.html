@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Retail Sales Analytics</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/login.css">
+</head>
+<body class="login-body">
+  <main class="login-card card">
+    <h1>Retail Sales Analytics</h1>
+    <p class="muted">Sign in as an owner or a staff member.</p>
+    <form id="login-form" novalidate>
+      <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+      <p id="login-error" class="login-error hidden" role="alert"></p>
+      <button class="btn login-submit" type="submit">Log in</button>
+    </form>
+  </main>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

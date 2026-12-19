@@ -1,0 +1,3 @@
+/* Products page */
+.price { font-variant-numeric: tabular-nums; }
+.category-tag { background: #e8efff; color: var(--primary-dark); padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.8rem; }
