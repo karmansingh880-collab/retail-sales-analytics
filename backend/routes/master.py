@@ -1,4 +1,4 @@
-"""Add new customers and products."""
+"""Add and delete customers and products."""
 import pymysql
 from flask import Blueprint, jsonify, request
 
@@ -80,3 +80,43 @@ def create_product():
         return bad("Could not save: the details clash with an existing product.")
 
     return jsonify({"message": "Product created", "product_id": product_id}), 201
+
+
+@master_bp.delete("/customers/<int:customer_id>")
+def delete_customer(customer_id):
+    try:
+        with transaction() as cur:
+            cur.execute(
+                "SELECT customer_id FROM customers WHERE customer_id = %s",
+                (customer_id,),
+            )
+            if not cur.fetchone():
+                return jsonify({"error": "Not Found", "message": "Customer not found."}), 404
+            cur.execute("DELETE FROM customers WHERE customer_id = %s", (customer_id,))
+    except pymysql.err.IntegrityError:
+        return jsonify({
+            "error": "Conflict",
+            "message": "This customer has sales, so it cannot be deleted. Delete those sales first.",
+        }), 409
+
+    return jsonify({"message": "Customer deleted", "customer_id": customer_id})
+
+
+@master_bp.delete("/products/<int:product_id>")
+def delete_product(product_id):
+    try:
+        with transaction() as cur:
+            cur.execute(
+                "SELECT product_id FROM products WHERE product_id = %s",
+                (product_id,),
+            )
+            if not cur.fetchone():
+                return jsonify({"error": "Not Found", "message": "Product not found."}), 404
+            cur.execute("DELETE FROM products WHERE product_id = %s", (product_id,))
+    except pymysql.err.IntegrityError:
+        return jsonify({
+            "error": "Conflict",
+            "message": "This product has sales, so it cannot be deleted. Delete those sales first.",
+        }), 409
+
+    return jsonify({"message": "Product deleted", "product_id": product_id})

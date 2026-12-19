@@ -48,6 +48,12 @@ async function postJSON(path, payload) {
   return { ok: res.ok, data: data };
 }
 
+async function deleteJSON(path) {
+  const res = await fetch(API + path, { method: "DELETE" });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, data: data };
+}
+
 function toList(data) {
   if (Array.isArray(data)) return data;
   if (data && typeof data === "object") {
@@ -234,6 +240,13 @@ async function loadSales() {
       td.textContent = value;
       tr.appendChild(td);
     });
+    const deleteCell = document.createElement("td");
+    const deleteButton = document.createElement("button");
+    deleteButton.textContent = "Delete";
+    deleteButton.className = "danger small";
+    deleteButton.addEventListener("click", () => deleteSaleRow(r));
+    deleteCell.appendChild(deleteButton);
+    tr.appendChild(deleteCell);
     body.appendChild(tr);
   });
 
@@ -243,6 +256,24 @@ async function loadSales() {
 
   updateKpis(rows);
   updateCharts(rows);
+}
+
+async function deleteSaleRow(r) {
+  const details = "sale " + r.sale_id + " for " + r.customer + " / " + r.product +
+    " (qty " + r.quantity + ")";
+  if (!window.confirm("Delete " + details + "?")) return;
+
+  clearError();
+  try {
+    const result = await deleteJSON("/api/sales/" + r.sale_item_id);
+    if (!result.ok) {
+      showError(result.data.message || result.data.error || "Could not delete the sale row.");
+      return;
+    }
+    await loadSales();
+  } catch (err) {
+    showError("Could not delete the sale row: " + err.message);
+  }
 }
 
 // ---------- Excel download ----------
@@ -263,6 +294,13 @@ async function loadCustomers(selectId) {
     (c) => c.full_name,
     "Select customer"
   );
+  fillSelect(
+    $("dCustomer"),
+    customers,
+    (c) => c.customer_id,
+    (c) => c.full_name,
+    "Select customer to delete"
+  );
   if (selectId) $("nCustomer").value = String(selectId);
 }
 
@@ -281,6 +319,13 @@ async function loadProductsAndCategories(selectId) {
     (p) => p.product_id,
     (p) => p.product_name,
     "Select product"
+  );
+  fillSelect(
+    $("dProduct"),
+    products,
+    (p) => p.product_id,
+    (p) => p.product_name,
+    "Select product to delete"
   );
   if (selectId) $("nProduct").value = String(selectId);
 
@@ -421,6 +466,56 @@ async function addProduct() {
   }
 }
 
+async function deleteCustomer() {
+  const customerId = $("dCustomer").value;
+  if (!customerId) return setMessage("customerMessage", "Please select a customer to delete.", "error");
+  const customerName = $("dCustomer").selectedOptions[0].textContent;
+  if (!window.confirm("Delete customer " + customerName + "?")) return;
+
+  const button = $("btnDeleteCustomer");
+  button.disabled = true;
+  setMessage("customerMessage", "Deleting...", "status");
+  try {
+    const result = await deleteJSON("/api/customers/" + customerId);
+    if (!result.ok) {
+      setMessage("customerMessage", result.data.message || result.data.error || "Could not delete the customer.", "error");
+      return;
+    }
+    setMessage("customerMessage", "Customer deleted.", "success");
+    await loadCustomers();
+  } catch (err) {
+    setMessage("customerMessage", "Network error: " + err.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteProduct() {
+  const productId = $("dProduct").value;
+  if (!productId) return setMessage("productMessage", "Please select a product to delete.", "error");
+  const productName = $("dProduct").selectedOptions[0].textContent;
+  if (!window.confirm("Delete product " + productName + "?")) return;
+
+  const button = $("btnDeleteProduct");
+  button.disabled = true;
+  setMessage("productMessage", "Deleting...", "status");
+  try {
+    const result = await deleteJSON("/api/products/" + productId);
+    if (!result.ok) {
+      setMessage("productMessage", result.data.message || result.data.error || "Could not delete the product.", "error");
+      return;
+    }
+    setMessage("productMessage", "Product deleted.", "success");
+    await loadProductsAndCategories();
+    updatePricePreview();
+    await loadSales();
+  } catch (err) {
+    setMessage("productMessage", "Network error: " + err.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 // ---------- startup ----------
 
 async function refreshAll() {
@@ -452,6 +547,8 @@ async function init() {
   $("btnSave").addEventListener("click", saveSale);
   $("btnAddCustomer").addEventListener("click", addCustomer);
   $("btnAddProduct").addEventListener("click", addProduct);
+  $("btnDeleteCustomer").addEventListener("click", deleteCustomer);
+  $("btnDeleteProduct").addEventListener("click", deleteProduct);
   $("nProduct").addEventListener("change", updatePricePreview);
   $("nQty").addEventListener("input", updatePricePreview);
   $("nDiscount").addEventListener("input", updatePricePreview);

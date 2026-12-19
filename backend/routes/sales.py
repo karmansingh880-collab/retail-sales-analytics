@@ -48,6 +48,7 @@ def list_sales():
     rows = query_all(
         f"""
         SELECT
+            si.sale_item_id,
             s.sale_id,
             CAST(s.sale_date AS CHAR) AS sale_date,
             c.full_name               AS customer,
@@ -68,6 +69,26 @@ def list_sales():
         params,
     )
     return jsonify(to_json(rows))
+
+
+@sales_bp.delete("/sales/<int:sale_item_id>")
+def delete_sale_row(sale_item_id):
+    with transaction() as cur:
+        cur.execute(
+            "SELECT sale_id FROM sale_items WHERE sale_item_id = %s",
+            (sale_item_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            return jsonify({"error": "Not Found", "message": "Sale row not found."}), 404
+
+        sale_id = row["sale_id"]
+        cur.execute("DELETE FROM sale_items WHERE sale_item_id = %s", (sale_item_id,))
+        cur.execute("SELECT COUNT(*) AS item_count FROM sale_items WHERE sale_id = %s", (sale_id,))
+        if cur.fetchone()["item_count"] == 0:
+            cur.execute("DELETE FROM sales WHERE sale_id = %s", (sale_id,))
+
+    return jsonify({"message": "Sale row deleted", "sale_item_id": sale_item_id})
 
 
 @sales_bp.get("/products")

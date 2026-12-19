@@ -57,7 +57,7 @@
             <tr>
               <th>ID</th><th>Date</th><th>Customer</th><th>Product</th>
               <th>Category</th><th>Qty</th><th>Price</th><th>Disc.</th>
-              <th>Revenue</th><th>Payment</th>
+              <th>Revenue</th><th>Payment</th><th></th>
             </tr>
           </thead>
           <tbody id="salesBody"></tbody>
@@ -115,6 +115,10 @@
       </div>
       <button id="btnAddCustomer">Add Customer</button>
       <p id="customerMessage" class="status"></p>
+      <div class="delete-row">
+        <select id="dCustomer"></select>
+        <button id="btnDeleteCustomer" class="danger">Delete Customer</button>
+      </div>
     </section>
 
     <!-- Add product -->
@@ -134,6 +138,10 @@
       </div>
       <button id="btnAddProduct">Add Product</button>
       <p id="productMessage" class="status"></p>
+      <div class="delete-row">
+        <select id="dProduct"></select>
+        <button id="btnDeleteProduct" class="danger">Delete Product</button>
+      </div>
     </section>
   </main>
 
