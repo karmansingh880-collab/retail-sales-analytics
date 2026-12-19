@@ -3,6 +3,7 @@
 import { apiFetch } from "./api.js";
 import { drawMonthlyChart, drawTopProductsChart } from "./dashboard-charts.js";
 import { startPage } from "./nav.js";
+import { buildFilterBar, readFilters, toQuery } from "./sales-filters.js";
 import { el, money, reportError } from "./ui.js";
 
 // Builds one KPI card.
@@ -22,25 +23,43 @@ function renderKpis(stats) {
   );
 }
 
-// Loads all report data in parallel and draws it.
+// Says whether the numbers are for everything or for the chosen filters.
+function describeFilters(filters) {
+  const active = Object.values(filters).some((value) => value !== "");
+  document.getElementById("filter-note").textContent = active
+    ? "Showing numbers for the filtered sales only."
+    : "Showing numbers for all sales.";
+}
+
+// Loads all report data in parallel, with the same filters as the sales page, and draws it.
 async function loadDashboard() {
+  const filters = readFilters();
+  describeFilters(filters);
+  const query = toQuery(filters);
+  const top = toQuery(filters, { limit: 5 });
   try {
-    const [stats, monthly, top] = await Promise.all([
-      apiFetch("/api/stats"),
-      apiFetch("/api/charts/monthly-revenue"),
-      apiFetch("/api/charts/top-products?limit=5"),
+    const [stats, monthly, topProducts] = await Promise.all([
+      apiFetch("/api/stats?" + query),
+      apiFetch("/api/charts/monthly-revenue?" + query),
+      apiFetch("/api/charts/top-products?" + top),
     ]);
     renderKpis(stats);
     drawMonthlyChart(monthly);
-    drawTopProductsChart(top);
+    drawTopProductsChart(topProducts);
   } catch (error) {
     reportError(error);
   }
 }
 
-// Starts the page for owners only.
+// Starts the page for owners only: filter bar first, then the numbers.
 async function init() {
   await startPage("dashboard", ["owner"]);
+  try {
+    const categories = await apiFetch("/api/categories");
+    document.getElementById("filter-card").appendChild(buildFilterBar(categories, loadDashboard));
+  } catch (error) {
+    reportError(error);
+  }
   await loadDashboard();
 }
 

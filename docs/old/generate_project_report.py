@@ -32,7 +32,7 @@ from reportlab.platypus import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 ASSETS = DOCS / "report_assets"
 ASSETS.mkdir(exist_ok=True)

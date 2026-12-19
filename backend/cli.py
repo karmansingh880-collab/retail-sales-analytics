@@ -1,11 +1,11 @@
-"""Flask commands: create-user and seed."""
+"""Flask commands: create-user and seed (sample data + demo accounts)."""
 
 import click
 from flask import Flask
 
 from backend.database import SessionLocal
 from backend.errors import DomainError
-from backend.seed import load_sample_data
+from backend.seed import DEMO_ACCOUNTS, create_demo_users, load_sample_data
 from backend.services import auth as auth_service
 
 
@@ -23,12 +23,15 @@ def create_user_command(email: str, password: str, role: str) -> None:
     click.echo(f"Created {user.role}: {user.email}")
 
 
-# Loads the sample data set (replaces existing customers, products and sales).
+# Loads the sample data (replaces customers, products and sales) and adds the demo logins.
 @click.command("seed")
 def seed_command() -> None:
     with SessionLocal() as session:
         count = load_sample_data(session)
+        create_demo_users(session)
     click.echo(f"Loaded sample data ({count} statements).")
+    for email, password, role in DEMO_ACCOUNTS:
+        click.echo(f"Demo {role}: {email} / {password}")
 
 
 # Registers the commands on the app.

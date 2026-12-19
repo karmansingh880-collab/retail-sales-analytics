@@ -40,7 +40,7 @@ The token lives in `localStorage`, so an XSS bug could steal it; I only write te
 
 ## SQL: KPIs, charts, indexes
 **12. What SQL is behind the KPI cards?**
-One aggregate query over `sale_items`: `SUM(quantity * unit_price * (1 - discount_rate))` for revenue, `COUNT(DISTINCT sale_id)` for orders, `SUM(quantity)` for units, and average order value = revenue / `NULLIF(orders, 0)`. It divides by distinct orders, not rows, because one order has several lines; `NULLIF` avoids division by zero on an empty table. The revenue formula is defined once and computed in SQL, so the database, not JavaScript, produces the numbers.
+One aggregate query over the filtered `sale_items` rows (the same rows the sales table shows): `SUM(quantity * unit_price * (1 - discount_rate))` for revenue, `COUNT(DISTINCT sale_id)` for orders, `SUM(quantity)` for units, and average order value = revenue / `NULLIF(orders, 0)`. It divides by distinct orders, not rows, because one order has several lines; `NULLIF` avoids division by zero on an empty table. The revenue formula is defined once and computed in SQL, so the database, not JavaScript, produces the numbers.
 
 **13. And the monthly revenue chart?**
 `SELECT DATE_FORMAT(sale_date, '%Y-%m') AS month, ROUND(SUM(revenue_expression), 2) FROM sale_items JOIN sales ... GROUP BY month ORDER BY month`. `GROUP BY` collapses all rows of a month into one; `YYYY-MM` text sorts in calendar order. The API returns `{labels, values}`, which Chart.js uses directly. Top products is the same idea grouped by product, ordered by revenue descending with a `LIMIT`.
@@ -62,5 +62,11 @@ The browser sends only a product ID, quantity and discount. The server reads the
 **18. How do you test, and why a separate database?**
 pytest with Flask's test client against a real MySQL database named `retail_sales_test` (the name must end in `_test`, or the suite refuses to run). A session fixture creates it and runs the real Alembic migration, so the migration itself is tested. Before each test the tables are emptied and the sample data reloaded, so tests are independent and the numbers are known (37 orders, 159,188.00). Tests never touch the real data because they use another database. I cover failure cases deliberately: 401, 403 for staff on every report route, 409 duplicates, 422 and 400 inputs, filters checked against raw SQL counts, pagination totals, the Excel Total row, and report totals against the seeded data.
 
-**19. What would you improve next?**
-Rate-limit login and add refresh tokens; a page to manage users instead of a command; FULLTEXT search; keyset pagination; date filters on the dashboard; a Dockerfile for the app; CI that runs the tests.
+**19. Why does one filter function keep every view consistent?**
+The sales table, its total count, the KPI cards, the monthly, category and top-product charts, and the Excel export must all describe the same set of sales. If each had its own `WHERE` code, they would drift: one would treat the search text as case-sensitive, another would forget that the end date is inclusive, and the dashboard would show a total that the table cannot reproduce. So `parse_filters` turns the query string into one `SalesFilters` object, and `filtered_sale_items` builds the one joined and filtered query; every endpoint adds only its own columns, `GROUP BY` or `LIMIT` on top. The browser sends the same query string to all of them. A rule is changed in one place, and a test checks the result: for nine filter combinations, KPI units, orders and revenue equal what you get by adding up the list rows, each chart's total equals the KPI revenue, and the Excel rows and its Total-row formulas cover exactly the same rows. The only tolerance is one cent, because money is rounded per row, month and product.
+
+**20. Why are the demo passwords so simple, and is that safe?**
+`flask seed` creates `owner@demo.com` and `staff@demo.com` so a visitor can try both roles without using the command line. The passwords (`owner123`, `staff123`) are weak on purpose, so it is only safe on a local or throwaway demo. The README says so and warns that `seed` also replaces the sales data, so it must never run on a real server; real accounts are made with `flask create-user` and a strong password.
+
+**21. What would you improve next?**
+Rate-limit login and add refresh tokens; a page to manage users instead of a command; FULLTEXT search; keyset pagination; a Dockerfile for the app; CI that runs the tests.

@@ -4,9 +4,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 
-from sqlalchemy import ColumnElement, or_
+from typing import Any
 
-from backend.models import Customer, Product, Sale
+from sqlalchemy import ColumnElement, Select, or_, select
+
+from backend.models import Customer, Product, Sale, SaleItem
 from backend.services.validation import parse_date
 
 
@@ -46,3 +48,15 @@ def build_conditions(filters: SalesFilters) -> list[ColumnElement[bool]]:
     if filters.categories:
         conditions.append(Product.category.in_(filters.categories))
     return conditions
+
+
+# Builds SELECT <columns> over sale items joined to sale, customer and product, with the
+# filters applied. The list, count, KPIs, charts and export all start from this one query.
+def filtered_sale_items(filters: SalesFilters, *columns: Any) -> Select[Any]:
+    query = (
+        select(*columns).select_from(SaleItem)
+        .join(Sale, Sale.sale_id == SaleItem.sale_id)
+        .join(Customer, Customer.customer_id == Sale.customer_id)
+        .join(Product, Product.product_id == SaleItem.product_id)
+    )
+    return query.where(*build_conditions(filters))

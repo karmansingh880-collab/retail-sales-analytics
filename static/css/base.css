@@ -50,3 +50,8 @@ td.num, th.num { text-align: right; }
 .toast-success { background: var(--ok); }
 .toast-error { background: var(--danger); }
 .toast-info { background: #44546a; }
+
+/* Filter bar (sales and dashboard pages) */
+.filter-bar { align-items: flex-end; }
+.category-box { display: flex; gap: 0.8rem; flex-wrap: wrap; padding: 0.35rem 0; }
+.category-box label { display: flex; gap: 0.3rem; align-items: center; font-size: 0.9rem; color: var(--text); }

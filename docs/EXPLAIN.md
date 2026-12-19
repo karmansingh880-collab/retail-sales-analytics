@@ -26,7 +26,7 @@ Routes know HTTP; services know the rules and SQL; models describe tables. Servi
 | `errors.py` / `error_handlers.py` | Six error classes and the handler that maps them to 400, 401, 403, 404, 409, 422 | Status codes live in one table; Flask's own errors use the same JSON shape |
 | `security.py` | bcrypt hash/verify, JWT create/decode | Pure helpers, no HTTP |
 | `guards.py` | `@require_roles("owner")`: reads the Bearer token, loads the user, checks the role | 401 when not logged in, 403 when the role is wrong; runs before the view and before body validation |
-| `seed.py`, `cli.py` | `flask seed` loads `database/sample_data.sql`; `flask create-user` makes accounts | No registration page: accounts are created by an administrator |
+| `seed.py`, `cli.py` | `flask seed` loads `database/sample_data.sql` and creates the demo logins `owner@demo.com` / `staff@demo.com`; `flask create-user` makes real accounts | No registration page: accounts are created by an administrator. The demo passwords are deliberately simple so a visitor can log in; the README warns not to seed a real server |
 | `app.py` | App factory; blueprints; static folder; `/` opens the login page | Factory makes tests easy |
 
 ### `backend/routes/` (HTTP only)
@@ -37,14 +37,14 @@ Routes know HTTP; services know the rules and SQL; models describe tables. Servi
 |---|---|
 | `validation.py` | Wrong type -> 400; broken field rule -> 422 |
 | `auth.py` | Login with one generic error message; `create_user` |
-| `filters.py` | Parses text/date/category filters once; builds SQL conditions for both the list and the export |
+| `filters.py` | Parses text/date/category filters once and builds `filtered_sale_items(filters, *columns)`: the one joined, filtered query that the list, the count, the KPIs, the three charts and the export all start from |
 | `sales.py` | Paged list + total count; create sale (price from the product table); delete row (and empty header) |
 | `customers.py`, `products.py` | Create / list / delete; duplicates are caught by the unique index (409) |
-| `reports.py` | KPIs, monthly revenue, category revenue, top products: all `SUM`/`COUNT`/`GROUP BY` in SQL |
+| `reports.py` | KPIs, monthly revenue, category revenue, top products: all `SUM`/`COUNT`/`GROUP BY` in SQL, over the same filtered rows as the list |
 | `export.py` | Builds the workbook with openpyxl and a Total row of `SUM` formulas |
 
 ## 4. `static/` (plain HTML, CSS, JS)
-Pages: `login.html`, `dashboard.html`, `sales.html`, `products.html`, `customers.html`. Shared code: `js/api.js` (fetch wrapper, token, 401 redirect, authenticated file download), `js/nav.js` (the one shared header, the login guard, role check), `js/ui.js` (DOM helpers, toast). Page code: `login.js`, `dashboard.js` + `dashboard-charts.js`, `sales.js` + `sales-filters.js` + `sales-table.js` + `sales-form.js`, `master-page.js` (shared list/add/delete used by `products.js` and `customers.js`). CSS: `base.css` (shared) plus one file per page area.
+Pages: `login.html`, `dashboard.html`, `sales.html`, `products.html`, `customers.html`. Shared code: `js/api.js` (fetch wrapper, token, 401 redirect, authenticated file download), `js/nav.js` (the one shared header, the login guard, role check), `js/ui.js` (DOM helpers, toast). Page code: `login.js`, `dashboard.js` + `dashboard-charts.js` (the dashboard reuses `sales-filters.js`, the same filter bar as Sales), `sales.js` + `sales-filters.js` + `sales-table.js` + `sales-form.js`, `master-page.js` (shared list/add/delete used by `products.js` and `customers.js`). CSS: `base.css` (shared) plus one file per page area.
 
 ## 5. `tests/`
 `conftest.py` (creates `retail_sales_test`, runs Alembic, empties and re-seeds before each test, owner/staff fixtures), `test_e2e_seeded.py`, `test_auth.py`, `test_rbac.py`, `test_sales.py`, `test_catalog.py`, `test_reports.py`, `test_migrations.py`.
@@ -64,6 +64,10 @@ Pages: `login.html`, `dashboard.html`, `sales.html`, `products.html`, `customers
 12. **Chart.js from a CDN**, as before, so the dashboard needs internet access.
 13. **Removed:** `schema.sql` (now Alembic), `db.py`/`test_db.py` (SQLAlchemy), `e2e_check.ps1` (now pytest), `flask-cors`, the single-page `frontend/`. They remain in git history.
 
+14. **One filter function for every view.** `filtered_sale_items()` is the only place that joins sale items to sale, customer and product and applies the filters. The sales list, its total count, the KPIs, the monthly, category and top-product charts and the Excel export all call it, and the browser sends the same query string to all of them. A filter rule (for example how text search works) is therefore written once and cannot differ between the dashboard and the table. A test proves it (section 7).
+15. **Rounding.** Revenue is rounded to cents per row, per month and per product, so two views can differ by a cent in theory. The consistency tests allow 0.011 for that; with the sample data they match exactly.
+16. **Old docs** (`report.md`, `viva_questions.md`, `excel_guide.md`, the report generator) moved to `docs/old/`. The generator's root path changed from `parents[1]` to `parents[2]` so it still finds `data/` and `docs/report_assets/`.
+
 ## 7. Test list
 - Seeded end-to-end: counts and totals above; revenue also equals a raw-SQL calculation.
 - Auth: login success, case-insensitive email, wrong password and unknown email give the same 401, missing fields 422, non-JSON 400, bad/forged/expired token 401, deleted user's token 401.
@@ -71,4 +75,6 @@ Pages: `login.html`, `dashboard.html`, `sales.html`, `products.html`, `customers
 - Sales: text filter (customer, product, `%` escaped), date range, category (single, multiple), combined filters, bad date 400, pagination totals and page count, no overlap between pages, paging errors, price from the database, create-sale errors, delete rules.
 - Catalog: 201, duplicate product name and customer email (any case) 409, validation 400/422, delete 404/409.
 - Reports: top products, limit clamping, new sale moves the KPIs, export rows and Total row formulas, export follows filters, empty export, staff 403.
+- Filter consistency (`test_filter_consistency.py`): for nine filter combinations (none, text, category, several categories, date range, open-ended date, all combined, no match) the KPI units/orders/revenue equal the sum of the sales-list rows; the monthly, category and top-products chart totals equal the KPI revenue; the Excel rows equal the list total, its units and revenue sums equal the KPIs, and its Total row formulas cover exactly those rows; an empty filter gives zeros; filters really change the KPIs; bad filter values are 400 on reports; staff get 403.
+- Demo accounts (`test_seed_demo.py`): `flask seed` creates the owner and staff logins, they work with the right powers (staff 403 on stats), and seeding twice does not duplicate anything.
 - Migrations: indexes exist, unique constraints exist, downgrade/upgrade round trip.

@@ -5,32 +5,23 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Select, delete, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from backend.errors import NotFoundError, ValidationFailedError
 from backend.models import LINE_REVENUE, Customer, Product, Sale, SaleItem
-from backend.services.filters import SalesFilters, build_conditions
+from backend.services.filters import SalesFilters, filtered_sale_items
 from backend.services.validation import (
     decimal_field, int_field, json_object, parse_date, text_field,
 )
 
 MAX_PAGE_SIZE = 100
+NEWEST_FIRST = (Sale.sale_date.desc(), Sale.sale_id.desc(), SaleItem.sale_item_id.desc())
 SALE_COLUMNS = (
     SaleItem.sale_item_id, Sale.sale_id, Sale.sale_date, Customer.full_name.label("customer"),
     Product.product_name.label("product"), Product.category, SaleItem.quantity, SaleItem.unit_price,
     SaleItem.discount_rate, func.round(LINE_REVENUE, 2).label("revenue"), Sale.payment_method,
 )
-
-
-# Builds SELECT <columns> over sale items joined to sale, customer and product.
-def _joined(*columns: Any) -> Select[Any]:
-    return (
-        select(*columns).select_from(SaleItem)
-        .join(Sale, Sale.sale_id == SaleItem.sale_id)
-        .join(Customer, Customer.customer_id == Sale.customer_id)
-        .join(Product, Product.product_id == SaleItem.product_id)
-    )
 
 
 # Converts a result row into a JSON-friendly dict (dates as text, Decimal as float).
@@ -44,17 +35,14 @@ def _row_to_dict(row: Any) -> dict[str, Any]:
 
 # Returns every matching row, newest first (used by the Excel export).
 def list_all_sales(session: Session, filters: SalesFilters) -> list[dict[str, Any]]:
-    query = _joined(*SALE_COLUMNS).where(*build_conditions(filters))
-    query = query.order_by(Sale.sale_date.desc(), Sale.sale_id.desc(), SaleItem.sale_item_id.desc())
+    query = filtered_sale_items(filters, *SALE_COLUMNS).order_by(*NEWEST_FIRST)
     return [_row_to_dict(row) for row in session.execute(query)]
 
 
 # Returns one page of rows plus the total count of matching rows.
 def list_sales(session: Session, filters: SalesFilters, page: int, page_size: int) -> dict[str, Any]:
-    conditions = build_conditions(filters)
-    total = session.scalar(_joined(func.count()).where(*conditions)) or 0
-    query = _joined(*SALE_COLUMNS).where(*conditions)
-    query = query.order_by(Sale.sale_date.desc(), Sale.sale_id.desc(), SaleItem.sale_item_id.desc())
+    total = session.scalar(filtered_sale_items(filters, func.count())) or 0
+    query = filtered_sale_items(filters, *SALE_COLUMNS).order_by(*NEWEST_FIRST)
     rows = session.execute(query.limit(page_size).offset((page - 1) * page_size))
     return {
         "items": [_row_to_dict(row) for row in rows], "total": total, "page": page,

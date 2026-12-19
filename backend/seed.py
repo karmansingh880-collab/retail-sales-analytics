@@ -1,10 +1,19 @@
-"""Loads database/sample_data.sql (15 customers, 15 products, 37 orders) into the tables."""
+"""Loads database/sample_data.sql (15 customers, 15 products, 37 orders) and the demo accounts."""
 
 import re
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.models import User
+from backend.services.auth import create_user
+
+# Demo logins for trying the app. Weak on purpose: never use them on a real server.
+DEMO_ACCOUNTS = (
+    ("owner@demo.com", "owner123", "owner"),
+    ("staff@demo.com", "staff123", "staff"),
+)
 SAMPLE_SQL = Path(__file__).resolve().parent.parent / "database" / "sample_data.sql"
 
 
@@ -23,3 +32,13 @@ def load_sample_data(session: Session) -> int:
         connection.exec_driver_sql(statement)
     session.commit()
     return len(statements)
+
+
+# Creates the demo owner and staff accounts that do not exist yet; returns their emails.
+def create_demo_users(session: Session) -> list[str]:
+    created = []
+    for email, password, role in DEMO_ACCOUNTS:
+        if session.scalar(select(User.id).where(User.email == email)) is None:
+            create_user(session, email, password, role)
+            created.append(email)
+    return created
