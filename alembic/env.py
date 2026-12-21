@@ -3,11 +3,11 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import create_engine
 
 import backend.models  # noqa: F401 - registers every table on Base.metadata
 from backend.config import get_settings
 from backend.database import Base
+from backend.db_url import build_engine
 
 config = context.config
 if config.config_file_name is not None:
@@ -16,7 +16,7 @@ if config.config_file_name is not None:
 
 # Applies migrations to the database named by DATABASE_URL.
 def run_migrations_online() -> None:
-    engine = create_engine(get_settings().database_url)
+    engine = build_engine(get_settings().database_url)
     with engine.connect() as connection:
         context.configure(connection=connection, target_metadata=Base.metadata)
         with context.begin_transaction():

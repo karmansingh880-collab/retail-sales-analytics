@@ -12,6 +12,11 @@ down_revision = None
 branch_labels = None
 depends_on = None
 
+# Same character set and (case-insensitive) collation on MySQL and TiDB. TiDB defaults to
+# utf8mb4_bin, which would make the name search case-sensitive, and it cannot change a column's
+# collation later once the column is indexed, so it has to be set when the tables are created.
+TABLE_OPTIONS = {'mysql_charset': 'utf8mb4', 'mysql_collate': 'utf8mb4_unicode_ci'}
+
 
 # Applies this migration.
 def upgrade() -> None:
@@ -24,7 +29,8 @@ def upgrade() -> None:
     sa.Column('state', sa.String(length=60), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=False),
     sa.PrimaryKeyConstraint('customer_id'),
-    sa.UniqueConstraint('email')
+    sa.UniqueConstraint('email'),
+    **TABLE_OPTIONS
     )
     op.create_table('products',
     sa.Column('product_id', sa.Integer(), nullable=False),
@@ -34,7 +40,8 @@ def upgrade() -> None:
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint('unit_price > 0', name='chk_products_price'),
     sa.PrimaryKeyConstraint('product_id'),
-    sa.UniqueConstraint('product_name')
+    sa.UniqueConstraint('product_name'),
+    **TABLE_OPTIONS
     )
     op.create_index(op.f('ix_products_category'), 'products', ['category'], unique=False)
     op.create_table('users',
@@ -45,7 +52,8 @@ def upgrade() -> None:
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint("role IN ('owner', 'staff')", name='ck_users_role'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('email')
+    sa.UniqueConstraint('email'),
+    **TABLE_OPTIONS
     )
     op.create_table('sales',
     sa.Column('sale_id', sa.Integer(), nullable=False),
@@ -54,7 +62,8 @@ def upgrade() -> None:
     sa.Column('payment_method', sa.String(length=30), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['customer_id'], ['customers.customer_id'], ondelete='RESTRICT'),
-    sa.PrimaryKeyConstraint('sale_id')
+    sa.PrimaryKeyConstraint('sale_id'),
+    **TABLE_OPTIONS
     )
     op.create_index(op.f('ix_sales_sale_date'), 'sales', ['sale_date'], unique=False)
     op.create_table('sale_items',
@@ -69,7 +78,8 @@ def upgrade() -> None:
     sa.CheckConstraint('unit_price > 0', name='chk_items_price'),
     sa.ForeignKeyConstraint(['product_id'], ['products.product_id'], ondelete='RESTRICT'),
     sa.ForeignKeyConstraint(['sale_id'], ['sales.sale_id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('sale_item_id')
+    sa.PrimaryKeyConstraint('sale_item_id'),
+    **TABLE_OPTIONS
     )
     op.create_index(op.f('ix_sale_items_product_id'), 'sale_items', ['product_id'], unique=False)
     op.create_index(op.f('ix_sale_items_sale_id'), 'sale_items', ['sale_id'], unique=False)

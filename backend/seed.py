@@ -3,10 +3,10 @@
 import re
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.models import User
+from backend.models import Customer, Product, Sale, SaleItem, User
 from backend.services.auth import create_user
 
 # Demo logins for trying the app. Weak on purpose: never use them on a real server.
@@ -25,13 +25,26 @@ def _statements(sql_text: str) -> list[str]:
 
 
 # Replaces the sales data with the sample data (users are left alone).
-def load_sample_data(session: Session) -> int:
+# With keep_existing=True the DELETE statements are skipped, so nothing can be erased.
+def load_sample_data(session: Session, keep_existing: bool = False) -> int:
     statements = _statements(SAMPLE_SQL.read_text(encoding="utf-8"))
+    if keep_existing:
+        statements = [s for s in statements if not s.upper().startswith("DELETE ")]
     connection = session.connection()
     for statement in statements:
         connection.exec_driver_sql(statement)
     session.commit()
     return len(statements)
+
+
+# Returns {table name: row count} for every table that already holds rows.
+def tables_with_data(session: Session) -> dict[str, int]:
+    found = {}
+    for model in (User, Customer, Product, Sale, SaleItem):
+        count = session.scalar(select(func.count()).select_from(model))
+        if count:
+            found[model.__tablename__] = count
+    return found
 
 
 # Creates the demo owner and staff accounts that do not exist yet; returns their emails.

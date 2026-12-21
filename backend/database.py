@@ -1,12 +1,12 @@
 """SQLAlchemy engine, a per-request session, and the declarative Base."""
 
 from flask import g
-from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from backend.config import get_settings
+from backend.db_url import build_engine
 
-engine = create_engine(get_settings().database_url, pool_pre_ping=True)
+engine = build_engine(get_settings().database_url)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
