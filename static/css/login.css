@@ -4,3 +4,4 @@
 .login-card form { display: flex; flex-direction: column; gap: 0.9rem; }
 .login-error { margin: 0; padding: 0.5rem 0.7rem; border-radius: 6px; background: #fdecea; color: var(--danger); font-size: 0.9rem; }
 .login-submit { width: 100%; padding: 0.65rem; }
+.login-note { margin: 1rem 0 0; font-size: 0.8rem; text-align: center; line-height: 1.5; }
